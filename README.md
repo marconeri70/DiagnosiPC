@@ -22,3 +22,10 @@ L'eseguibile mostra versione dei driver grafici, ora dell'ultimo avvio, RAM disp
 Dopo la scansione l'eseguibile offre un menu per testare la risoluzione DNS, svuotare la cache DNS dopo conferma e aprire Archiviazione, Windows Update, Cronologia affidabilità e App di avvio. Il test DNS richiesto dal menu interroga il resolver configurato per www.microsoft.com. Lo script di avvio .cmd offre la scansione e il salvataggio del rapporto.
 
 Su GitHub Actions apri l'ultima compilazione riuscita e scarica l'artifact DiagnosiPC-Windows.
+
+
+## Versione 0.3
+
+Apri l'eseguibile dalla chiavetta e premi **Analizza il PC** nella finestra. I pulsanti aprono le sezioni pertinenti di Windows, incluse Attivazione, aggiornamenti di Microsoft Store, Gestione dispositivi e Cronologia affidabilità. Test DNS e pulizia della cache DNS riportano l'esito nella finestra. La riparazione dei file di sistema avvia DISM e SFC dopo conferma e autorizzazione amministrativa. Segui l'esito nella finestra della riparazione. Il rapporto si salva su richiesta, con la cartella dell'eseguibile come destinazione iniziale.
+
+Per la modalità testuale avvia l'eseguibile con l'argomento `--console`.
