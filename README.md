@@ -29,3 +29,8 @@ Su GitHub Actions apri l'ultima compilazione riuscita e scarica l'artifact Diagn
 Apri l'eseguibile dalla chiavetta e premi **Analizza il PC** nella finestra. I pulsanti aprono le sezioni pertinenti di Windows, incluse Attivazione, aggiornamenti di Microsoft Store, Gestione dispositivi e Cronologia affidabilità. Test DNS e pulizia della cache DNS riportano l'esito nella finestra. La riparazione dei file di sistema avvia DISM e SFC dopo conferma e autorizzazione amministrativa. Segui l'esito nella finestra della riparazione. Il rapporto si salva su richiesta, con la cartella dell'eseguibile come destinazione iniziale.
 
 Per la modalità testuale usa `Avvia-Diagnosi.cmd` assieme a `diagnosi.ps1`. La versione 0.3.1 degli eseguibili è compilata come applicazione grafica.
+
+
+## Versione 0.4
+
+DiagnosiPC può avviare le scansioni rapida e completa di Microsoft Defender. Scegli il tipo di scansione, conferma e autorizza la richiesta di Windows. L'esito del comando compare in una finestra separata. Per verificare gli eventuali rilevamenti, apri **Protezione da virus e minacce** e seleziona **Cronologia protezione**. Le scansioni richiedono che Defender Antivirus sia disponibile e attivo.
