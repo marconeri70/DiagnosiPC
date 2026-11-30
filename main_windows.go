@@ -73,7 +73,7 @@ func runConsole() {
  console := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleOutputCP")
  console.Call(65001)
  input := bufio.NewReader(os.Stdin)
- fmt.Println("DIAGNOSI PC USB 0.5")
+ fmt.Println("DIAGNOSI PC USB 0.6")
  fmt.Print("Premi Invio per analizzare questo PC. ")
  if _, err := input.ReadString('\n'); err != nil {
   return
