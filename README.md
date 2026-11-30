@@ -4,7 +4,7 @@ Prima versione per Windows 10 e 11, da avviare manualmente su un PC con Windows 
 
 L'analisi controlla spazio libero, programmi in avvio, eventi critici ed errori degli ultimi sette giorni e configurazione IP. Mostra suggerimenti in italiano. Usa PowerShell di Windows per leggere i dati locali, senza installazione o invio di dati. Alcune configurazioni aziendali possono bloccare PowerShell o l'esecuzione da USB.
 
-La versione 0.1 lavora in sola lettura, con salvataggio facoltativo. Verifica la configurazione di rete in locale. I rapporti possono contenere nomi di programmi ed eventi di sistema: trattali come dati del PC.
+La scansione lavora in sola lettura, con salvataggio facoltativo. Verifica la configurazione di rete in locale. I rapporti possono contenere nomi di programmi ed eventi di sistema: trattali come dati del PC.
 
 ## Compilazione
 
@@ -14,3 +14,11 @@ Da una shell Linux con Go installato:
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o DiagnosiPC-x64.exe .
 CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -o DiagnosiPC-arm64.exe .
 ```
+
+## Versione 0.2
+
+L'eseguibile mostra versione dei driver grafici, ora dell'ultimo avvio, RAM disponibile e descrizione degli eventi di Windows. I suggerimenti per gli eventi 7023, Windows Update e arresti inattesi si basano sulla fonte e sul codice dell'evento.
+
+Dopo la scansione l'eseguibile offre un menu per testare la risoluzione DNS, svuotare la cache DNS dopo conferma e aprire Archiviazione, Windows Update, Cronologia affidabilità e App di avvio. Il test DNS richiesto dal menu interroga il resolver configurato per www.microsoft.com. Lo script di avvio .cmd offre la scansione e il salvataggio del rapporto.
+
+Su GitHub Actions apri l'ultima compilazione riuscita e scarica l'artifact DiagnosiPC-Windows.
