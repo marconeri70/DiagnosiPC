@@ -11,8 +11,8 @@ La scansione lavora in sola lettura, con salvataggio facoltativo. Verifica la co
 Da una shell Linux con Go installato:
 
 ```sh
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o DiagnosiPC-x64.exe .
-CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -o DiagnosiPC-arm64.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui" -o DiagnosiPC-x64.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-H=windowsgui" -o DiagnosiPC-arm64.exe .
 ```
 
 ## Versione 0.2
@@ -28,4 +28,4 @@ Su GitHub Actions apri l'ultima compilazione riuscita e scarica l'artifact Diagn
 
 Apri l'eseguibile dalla chiavetta e premi **Analizza il PC** nella finestra. I pulsanti aprono le sezioni pertinenti di Windows, incluse Attivazione, aggiornamenti di Microsoft Store, Gestione dispositivi e Cronologia affidabilità. Test DNS e pulizia della cache DNS riportano l'esito nella finestra. La riparazione dei file di sistema avvia DISM e SFC dopo conferma e autorizzazione amministrativa. Segui l'esito nella finestra della riparazione. Il rapporto si salva su richiesta, con la cartella dell'eseguibile come destinazione iniziale.
 
-Per la modalità testuale avvia l'eseguibile con l'argomento `--console`.
+Per la modalità testuale usa `Avvia-Diagnosi.cmd` assieme a `diagnosi.ps1`. La versione 0.3.1 degli eseguibili è compilata come applicazione grafica.
