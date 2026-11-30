@@ -22,6 +22,14 @@ jobs:
           $env:GOARCH = 'arm64'
           go build -trimpath -o bin/DiagnosiPC-arm64.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Prova la scansione su Windows
+        shell: pwsh
+        run: |
+          $output = @('', 'n', '0') | & .\bin\DiagnosiPC-x64.exe | Out-String
+          $output
+          if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Diagnosi locale' -or $output -notmatch 'Sistema e driver grafici' -or $output -notmatch 'AZIONI' -or $output -match 'Analisi interrotta') {
+            throw 'Verifica della scansione non riuscita.'
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: DiagnosiPC-Windows
