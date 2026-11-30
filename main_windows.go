@@ -20,11 +20,52 @@ import (
 //go:embed diagnosi.ps1
 var script string
 
+//go:embed interfaccia.ps1
+var interfaceScript string
+
 func main() {
+ if len(os.Args) == 1 || os.Args[1] == "--test-gui" {
+  test := len(os.Args) > 1
+  if err := openInterface(test); err != nil {
+   if test {
+    fmt.Fprintln(os.Stderr, err)
+    os.Exit(1)
+   }
+   message, _ := syscall.UTF16PtrFromString("Impossibile aprire DiagnosiPC. Verifica che Windows PowerShell sia disponibile.")
+   title, _ := syscall.UTF16PtrFromString("DiagnosiPC")
+   syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(message)), uintptr(unsafe.Pointer(title)), 0x10)
+  }
+  return
+ }
+ runConsole()
+}
+
+func openInterface(test bool) error {
+ shell, err := powerShellPath()
+ if err != nil { return err }
+ exe, err := os.Executable()
+ if err != nil { return err }
+ source := "$ErrorActionPreference='Stop'; & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_GUI))))"
+ command := exec.Command(shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", encodeCommand(source))
+ command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+ mode := "0"
+ if test { mode = "1" }
+ command.Env = append(os.Environ(),
+  "DIAGNOSIPC_CARTELLA="+filepath.Dir(exe),
+  "DIAGNOSIPC_GUI="+base64.StdEncoding.EncodeToString([]byte(interfaceScript)),
+  "DIAGNOSIPC_SCANSIONE="+base64.StdEncoding.EncodeToString([]byte(script)),
+  "DIAGNOSIPC_TEST="+mode,
+ )
+ output, err := command.CombinedOutput()
+ if err != nil { return fmt.Errorf("%w: %s", err, output) }
+ return nil
+}
+
+func runConsole() {
  console := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleOutputCP")
  console.Call(65001)
  input := bufio.NewReader(os.Stdin)
- fmt.Println("DIAGNOSI PC USB 0.2")
+ fmt.Println("DIAGNOSI PC USB 0.3")
  fmt.Print("Premi Invio per analizzare questo PC. ")
  if _, err := input.ReadString('\n'); err != nil {
   return
@@ -95,22 +136,32 @@ func main() {
  }
 }
 
-func runPowerShell(action string) (string, error) {
+func powerShellPath() (string, error) {
  var directory [260]uint16
  getDirectory := syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemDirectoryW")
  size, _, err := getDirectory.Call(uintptr(unsafe.Pointer(&directory[0])), uintptr(len(directory)))
  if size == 0 || size >= uintptr(len(directory)) {
   return "", fmt.Errorf("cartella di sistema non disponibile (%v)", err)
  }
- shell := filepath.Join(syscall.UTF16ToString(directory[:size]), "WindowsPowerShell", "v1.0", "powershell.exe")
- utf16Script := utf16.Encode([]rune("$azioneDiagnosi = '" + action + "'\n" + script))
+ return filepath.Join(syscall.UTF16ToString(directory[:size]), "WindowsPowerShell", "v1.0", "powershell.exe"), nil
+}
+
+func encodeCommand(source string) string {
+ utf16Script := utf16.Encode([]rune(source))
  encoded := make([]byte, 2*len(utf16Script))
  for i, unit := range utf16Script {
   binary.LittleEndian.PutUint16(encoded[2*i:], unit)
  }
+ return base64.StdEncoding.EncodeToString(encoded)
+}
+
+func runPowerShell(action string) (string, error) {
+ shell, err := powerShellPath()
+ if err != nil { return "", err }
+ source := "$azioneDiagnosi = '" + action + "'\n" + script
  ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
  defer cancel()
- command := exec.CommandContext(ctx, shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", base64.StdEncoding.EncodeToString(encoded))
+ command := exec.CommandContext(ctx, shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodeCommand(source))
  result, err := command.Output()
  if ctx.Err() != nil { err = ctx.Err() }
  return strings.TrimSpace(string(result)), err
