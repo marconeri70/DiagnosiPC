@@ -25,11 +25,16 @@ jobs:
       - name: Prova la scansione su Windows
         shell: pwsh
         run: |
-          $output = @('', 'n', '0') | & .\bin\DiagnosiPC-x64.exe | Out-String
+          $output = @('', 'n', '0') | & .\bin\DiagnosiPC-x64.exe --console | Out-String
           $output
           if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Diagnosi locale' -or $output -notmatch 'Sistema e driver grafici' -or $output -notmatch 'AZIONI' -or $output -match 'Analisi interrotta') {
             throw 'Verifica della scansione non riuscita.'
           }
+      - name: Prova la finestra e la scansione grafica
+        shell: pwsh
+        run: |
+          & .\bin\DiagnosiPC-x64.exe --test-gui
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: DiagnosiPC-Windows
