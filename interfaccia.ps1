@@ -16,16 +16,16 @@ $layout.Dock = 'Fill'
 $layout.Padding = [Windows.Forms.Padding]::new(14)
 $layout.ColumnCount = 2
 $layout.RowCount = 3
-[void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Absolute', 290))
-[void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent', 100))
-[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute', 46))
-[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent', 100))
-[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute', 30))
+[void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Absolute, 290))
+[void]$layout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Percent, 100))
+[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute, 46))
+[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Percent, 100))
+[void]$layout.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute, 30))
 $form.Controls.Add($layout)
 
 $titolo = [Windows.Forms.Label]::new()
 $titolo.Text = 'Diagnosi e riparazione del PC'
-$titolo.Font = [Drawing.Font]::new('Segoe UI', 17, 'Bold')
+$titolo.Font = [Drawing.Font]::new('Segoe UI', [single]17, [Drawing.FontStyle]::Bold)
 $titolo.Dock = 'Fill'
 $layout.Controls.Add($titolo, 0, 0)
 $layout.SetColumnSpan($titolo, 2)
