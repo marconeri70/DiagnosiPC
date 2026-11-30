@@ -17,15 +17,17 @@ jobs:
           New-Item -ItemType Directory -Path bin
           $env:CGO_ENABLED = '0'
           $env:GOARCH = 'amd64'
-          go build -trimpath -o bin/DiagnosiPC-x64.exe .
+          go build -trimpath -ldflags="-H=windowsgui" -o bin/DiagnosiPC-x64.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go build -trimpath -o DiagnosiPC-test.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:GOARCH = 'arm64'
-          go build -trimpath -o bin/DiagnosiPC-arm64.exe .
+          go build -trimpath -ldflags="-H=windowsgui" -o bin/DiagnosiPC-arm64.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Prova la scansione su Windows
         shell: pwsh
         run: |
-          $output = @('', 'n', '0') | & .\bin\DiagnosiPC-x64.exe --console | Out-String
+          $output = @('', 'n', '0') | & .\DiagnosiPC-test.exe --console | Out-String
           $output
           if ($LASTEXITCODE -ne 0 -or $output -notmatch 'Diagnosi locale' -or $output -notmatch 'Sistema e driver grafici' -or $output -notmatch 'AZIONI' -or $output -match 'Analisi interrotta') {
             throw 'Verifica della scansione non riuscita.'
@@ -33,8 +35,12 @@ jobs:
       - name: Prova la finestra e la scansione grafica
         shell: pwsh
         run: |
-          & .\bin\DiagnosiPC-x64.exe --test-gui
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $errorLog = Join-Path $env:RUNNER_TEMP 'diagnosipc-gui-error.txt'
+          $process = Start-Process -FilePath '.\bin\DiagnosiPC-x64.exe' -ArgumentList '--test-gui' -RedirectStandardError $errorLog -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            Get-Content $errorLog
+            throw "Verifica grafica non riuscita (codice $($process.ExitCode))."
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: DiagnosiPC-Windows
