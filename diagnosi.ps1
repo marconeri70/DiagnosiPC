@@ -1,6 +1,55 @@
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $ErrorActionPreference = 'Stop'
 
+if ($azioneDiagnosi) {
+    try {
+        switch ($azioneDiagnosi) {
+            '1' {
+                $risposte = @(Resolve-DnsName -Name 'www.microsoft.com' -Type A -DnsOnly -NoHostsFile -QuickTimeout |
+                    Where-Object { $_.Type -eq 'A' })
+                if ($risposte.Count) {
+                    Write-Output 'Risoluzione DNS riuscita. Per verificare Internet, prova anche ad aprire il sito nel browser.'
+                } else {
+                    Write-Output 'Nessun indirizzo IPv4 ricevuto per questo nome. Verifica se il problema riguarda anche altri siti.'
+                }
+            }
+            '2' {
+                Clear-DnsClientCache
+                Write-Output 'Cache DNS svuotata. Ripeti il test DNS e riprova il sito che dava problemi.'
+            }
+            '3' { Start-Process 'ms-settings:storagesense' }
+            '4' { Start-Process 'ms-settings:windowsupdate' }
+            '5' { Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'perfmon.exe') -ArgumentList '/rel' }
+            '6' { Start-Process 'ms-settings:startupapps' }
+        }
+    } catch {
+        Write-Output "Azione non completata: $($_.Exception.Message)"
+        if ($_.CategoryInfo.Category -eq 'PermissionDenied') {
+            Write-Output 'Windows ha negato il permesso. Su un PC gestito, rivolgiti all''amministratore.'
+        }
+        exit 1
+    }
+    return
+}
+
+function SuggerimentoEvento($evento) {
+    switch ("$($evento.ProviderName)/$($evento.Id)") {
+        'Service Control Manager/7023' {
+            if ($evento.Properties.Count -gt 0 -and [string]$evento.Properties[0].Value -match '^(cphs|Intel.*Content Protection HECI Service)$') {
+                'Servizio grafico Intel: confronta l''orario con eventuali schermate nere. Usa il riepilogo del driver qui sopra per verificare eventuali aggiornamenti.'
+            } else {
+                'Servizio interrotto: parti dal nome e dall''errore nella descrizione. Confronta l''orario con il problema riscontrato.'
+            }
+        }
+        'Microsoft-Windows-WindowsUpdateClient/20' {
+            'Controlla il nome e il codice dell''aggiornamento nel messaggio, quindi verifica la cronologia in Windows Update (azione 4 nell''eseguibile).'
+        }
+        'Microsoft-Windows-Kernel-Power/41' {
+            'Windows ha rilevato un arresto inatteso. Per cercarne la causa, confronta gli eventi precedenti con la cronologia affidabilità (azione 5 nell''eseguibile).'
+        }
+    }
+}
+
 function Sezione($titolo, [scriptblock]$controllo) {
     Write-Output "`n=== $titolo ==="
     try { & $controllo }
@@ -30,7 +79,21 @@ Sezione 'Programmi in avvio' {
     if (!$avvio) { Write-Output 'Nessuna voce rilevata da questo controllo.' }
     else {
         Write-Output $avvio
-        Write-Output 'Se il PC è lento all’avvio, apri Gestione attività > App di avvio e verifica l’impatto delle app che riconosci.'
+        Write-Output 'Se il PC è lento all''avvio, apri Gestione attività > App di avvio e verifica l''impatto delle app che riconosci.'
+    }
+}
+
+Sezione 'Sistema e driver grafici' {
+    $pc = Get-CimInstance Win32_ComputerSystem -OperationTimeoutSec 8
+    $scheda = Get-CimInstance Win32_BaseBoard -OperationTimeoutSec 8
+    $sistema = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 8
+    "$($pc.Manufacturer) $($pc.Model) - $($sistema.Caption), build $($sistema.BuildNumber)"
+    foreach ($base in $scheda) { "Scheda madre: $($base.Manufacturer) $($base.Product)" }
+    "Ultimo avvio: $($sistema.LastBootUpTime.ToString('dd/MM/yyyy HH:mm:ss'))"
+    'RAM libera al momento: {0:N1} GiB su {1:N1} GiB utilizzabili' -f ($sistema.FreePhysicalMemory / 1MB), ($sistema.TotalVisibleMemorySize / 1MB)
+    $video = @(Get-CimInstance Win32_VideoController -OperationTimeoutSec 8)
+    foreach ($gpu in $video) {
+        "$($gpu.Name) - driver $($gpu.DriverVersion)"
     }
 }
 
@@ -41,7 +104,16 @@ Sezione 'Eventi di Windows degli ultimi 7 giorni' {
             $eventi = @(Get-WinEvent -FilterHashtable @{LogName=$registro; Level=1,2; StartTime=$inizio} -MaxEvents 20)
             Write-Output "$registro - fino a 20 eventi più recenti"
             foreach ($evento in $eventi) {
-                Write-Output ('{0:dd/MM HH:mm} - {1} - ID {2}' -f $evento.TimeCreated, $evento.ProviderName, $evento.Id)
+                Write-Output ('{0:dd/MM HH:mm:ss} - {1} - ID {2}' -f $evento.TimeCreated, $evento.ProviderName, $evento.Id)
+                try { $messaggio = $evento.FormatDescription() } catch { $messaggio = $null }
+                if ($messaggio) {
+                    Write-Output $messaggio.Trim()
+                } else {
+                    Write-Output 'Descrizione non disponibile.'
+                }
+                SuggerimentoEvento $evento
+                Write-Output ''
+
             }
         } catch {
             if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound,*') {
