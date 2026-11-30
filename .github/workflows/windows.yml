@@ -1,0 +1,29 @@
+name: Compila DiagnosiPC
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Compila gli eseguibili
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path bin
+          $env:CGO_ENABLED = '0'
+          $env:GOARCH = 'amd64'
+          go build -trimpath -o bin/DiagnosiPC-x64.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:GOARCH = 'arm64'
+          go build -trimpath -o bin/DiagnosiPC-arm64.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiagnosiPC-Windows
+          path: bin/*.exe
+          if-no-files-found: error
