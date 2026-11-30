@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 $codiceDiagnosi = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_SCANSIONE))
 
 $form = [Windows.Forms.Form]::new()
-$form.Text = 'DiagnosiPC USB 0.3'
+$form.Text = 'DiagnosiPC USB 0.3.1'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = [Drawing.Size]::new(1040, 680)
 $form.MinimumSize = [Drawing.Size]::new(780, 500)
@@ -193,7 +193,12 @@ $form.Add_FormClosing({
 $form.AcceptButton = $analizza
 if ($env:DIAGNOSIPC_TEST -eq '1') {
     if ($azioni.Controls.Count -ne 13) { throw 'Pulsanti mancanti.' }
-    EseguiControllo '' 'Analisi di prova'
+    $form.Show()
+    [Windows.Forms.Application]::DoEvents()
+    if (!$form.Visible -or !$form.IsHandleCreated -or $form.WindowState -eq 'Minimized') {
+        throw 'La finestra non è visibile.'
+    }
+    $analizza.PerformClick()
     $attesa = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Enabled -and $attesa.Elapsed.TotalSeconds -lt 105) {
         [Windows.Forms.Application]::DoEvents()
