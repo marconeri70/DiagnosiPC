@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 $codiceDiagnosi = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_SCANSIONE))
 
 $form = [Windows.Forms.Form]::new()
-$form.Text = 'DiagnosiPC USB 0.3.1'
+$form.Text = 'DiagnosiPC USB 0.4'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = [Drawing.Size]::new(1040, 680)
 $form.MinimumSize = [Drawing.Size]::new(780, 500)
@@ -183,6 +183,62 @@ if ($LASTEXITCODE -eq 0) {
     } catch { $stato.Text = "Riparazione non avviata. $($_.Exception.Message)" }
 })
 
+$scriptScansioneDefender = @'
+param([ValidateSet('QuickScan', 'FullScan')][string]$Tipo)
+$ErrorActionPreference = 'Stop'
+try {
+    $statoPrima = Get-MpComputerStatus
+    if (!$statoPrima.AntivirusEnabled) {
+        throw 'Microsoft Defender Antivirus risulta inattivo. Apri Sicurezza di Windows per verificare il provider antivirus.'
+    }
+    $nome = if ($Tipo -eq 'QuickScan') { 'rapida' } else { 'completa' }
+    Write-Host "Scansione $nome con Microsoft Defender."
+    Write-Host 'Attendi. Per gli eventuali rilevamenti, consulta la Cronologia protezione in Sicurezza di Windows.'
+    Start-MpScan -ScanType $Tipo -ErrorAction Stop
+    $statoDopo = Get-MpComputerStatus
+    $inizio = if ($Tipo -eq 'QuickScan') { $statoDopo.QuickScanStartTime } else { $statoDopo.FullScanStartTime }
+    $fine = if ($Tipo -eq 'QuickScan') { $statoDopo.QuickScanEndTime } else { $statoDopo.FullScanEndTime }
+    $finePrima = if ($Tipo -eq 'QuickScan') { $statoPrima.QuickScanEndTime } else { $statoPrima.FullScanEndTime }
+    if ($fine -and $inizio -and $fine -ge $inizio -and $fine -ne $finePrima) {
+        Write-Host "Defender indica che l'ultima scansione di questo tipo si è conclusa alle $fine."
+    } else {
+        Write-Host 'Richiesta accettata. Per verificare il completamento, apri Protezione da virus e minacce.'
+    }
+} catch {
+    Write-Host "Impossibile eseguire o verificare la scansione. $($_.Exception.Message)"
+}
+[void](Read-Host 'Premi Invio per chiudere')
+'@
+
+$antivirus = @{ Processo = $null }
+function AvviaDefender([ValidateSet('QuickScan', 'FullScan')][string]$tipo) {
+    if ($antivirus.Processo) {
+        if (!$antivirus.Processo.HasExited) {
+            $stato.Text = 'La finestra della scansione antivirus è già aperta.'
+            return
+        }
+        $antivirus.Processo.Dispose()
+        $antivirus.Processo = $null
+    }
+    $domanda = if ($tipo -eq 'QuickScan') {
+        'Avviare una scansione rapida con Microsoft Defender? Windows chiederà i permessi di amministratore.'
+    } else {
+        'Avviare una scansione completa con Microsoft Defender? Può richiedere molto tempo. Windows chiederà i permessi di amministratore.'
+    }
+    if (!(Conferma $domanda)) { return }
+    $comando = ('& {{ {0} }} -Tipo {1}' -f $scriptScansioneDefender, $tipo)
+    $codice = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($comando))
+    try {
+        $shell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell/v1.0/powershell.exe'
+        $antivirus.Processo = Start-Process -FilePath $shell -Verb RunAs -ArgumentList '-NoProfile', '-EncodedCommand', $codice -PassThru -ErrorAction Stop
+        $stato.Text = 'Controlla lo stato della scansione nella finestra della scansione antivirus.'
+    } catch { $stato.Text = "Scansione antivirus non avviata. $($_.Exception.Message)" }
+}
+
+[void](Pulsante 'Antivirus: scansione rapida…' { AvviaDefender 'QuickScan' })
+[void](Pulsante 'Antivirus: scansione completa…' { AvviaDefender 'FullScan' })
+[void](Pulsante 'Protezione da virus e minacce' { ApriImpostazioni 'windowsdefender://threat/' })
+
 $form.Add_FormClosing({
     param($sender, $e)
     if ($timer.Enabled) {
@@ -192,7 +248,10 @@ $form.Add_FormClosing({
 })
 $form.AcceptButton = $analizza
 if ($env:DIAGNOSIPC_TEST -eq '1') {
-    if ($azioni.Controls.Count -ne 13) { throw 'Pulsanti mancanti.' }
+    if ($azioni.Controls.Count -ne 16) { throw 'Pulsanti mancanti.' }
+    foreach ($tipo in 'QuickScan', 'FullScan') {
+        [void][scriptblock]::Create(('& {{ {0} }} -Tipo {1}' -f $scriptScansioneDefender, $tipo))
+    }
     $form.Show()
     [Windows.Forms.Application]::DoEvents()
     if (!$form.Visible -or !$form.IsHandleCreated -or $form.WindowState -eq 'Minimized') {
