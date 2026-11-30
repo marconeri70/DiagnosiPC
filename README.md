@@ -34,3 +34,11 @@ Per la modalità testuale usa `Avvia-Diagnosi.cmd` assieme a `diagnosi.ps1`. La 
 ## Versione 0.4
 
 DiagnosiPC può avviare le scansioni rapida e completa di Microsoft Defender. Scegli il tipo di scansione, conferma e autorizza la richiesta di Windows. L'esito del comando compare in una finestra separata. Per verificare gli eventuali rilevamenti, apri **Protezione da virus e minacce** e seleziona **Cronologia protezione**. Le scansioni richiedono che Defender Antivirus sia disponibile e attivo.
+
+## Versione 0.5
+
+- Riepilogo con eventi raggruppati per origine e ID, ultimo orario e pulsante di verifica.
+- Verifica di nuovo confronta l'elenco con l'ultimo controllo. L'istantanea dei riferimenti agli eventi resta nella cartella locale DiagnosiPC del profilo Windows, così il confronto funziona anche dopo il riavvio. Il rapporto completo si salva solo su richiesta.
+- Esiti interventi mostra lo stato e l'output finale di DISM, SFC e Defender. Le operazioni chiedono conferma e autorizzazione amministrativa.
+- Defender può controllare un file, una cartella o la radice di un'unità selezionata. I rilevamenti mostrati sono quelli segnalati da Defender nell'intervallo della scansione.
+- Misura prestazioni rileva CPU, traffico del disco e RAM e mostra i processi più attivi in CPU. Gestione attività è disponibile dal menu.
