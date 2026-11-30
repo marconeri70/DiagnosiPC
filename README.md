@@ -42,3 +42,7 @@ DiagnosiPC può avviare le scansioni rapida e completa di Microsoft Defender. Sc
 - Esiti interventi mostra lo stato e l'output finale di DISM, SFC e Defender. Le operazioni chiedono conferma e autorizzazione amministrativa.
 - Defender può controllare un file, una cartella o la radice di un'unità selezionata. I rilevamenti mostrati sono quelli segnalati da Defender nell'intervallo della scansione.
 - Misura prestazioni rileva CPU, traffico del disco e RAM e mostra i processi più attivi in CPU. Gestione attività è disponibile dal menu.
+
+## Versione 0.6
+
+**Controlla componenti e driver** mostra l'inventario hardware e i dispositivi Plug and Play presenti, con stato e versione del driver quando disponibili. **Cerca aggiornamenti driver** interroga il servizio Windows Update configurato sul PC e mostra le offerte. **Apri aggiornamenti driver** apre Windows Update per selezionare e installare gli aggiornamenti. Su Windows 10 cerca **Visualizza aggiornamenti facoltativi → Aggiornamenti driver**. Per BIOS/UEFI e firmware consulta la pagina del produttore del modello esatto.
