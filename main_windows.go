@@ -24,13 +24,13 @@ func main() {
  console := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleOutputCP")
  console.Call(65001)
  input := bufio.NewReader(os.Stdin)
- fmt.Println("DIAGNOSI PC USB")
+ fmt.Println("DIAGNOSI PC USB 0.2")
  fmt.Print("Premi Invio per analizzare questo PC. ")
  if _, err := input.ReadString('\n'); err != nil {
   return
  }
  fmt.Println("Analisi in corso…")
- report, err := scan()
+ report, err := runPowerShell("")
  if err != nil {
   fmt.Printf("Analisi interrotta: %v. Il rapporto può essere parziale.\n", err)
  }
@@ -53,11 +53,49 @@ func main() {
    if err != nil { fmt.Println("Salvataggio non riuscito:", err) }
   }
  }
- fmt.Print("Premi Invio per chiudere. ")
- input.ReadString('\n')
+ for {
+  fmt.Println("\nAZIONI")
+  fmt.Println("1  Verifica se il DNS risolve www.microsoft.com")
+  fmt.Println("2  Svuota la cache DNS locale")
+  fmt.Println("3  Apri le impostazioni di archiviazione")
+  fmt.Println("4  Apri Windows Update")
+  fmt.Println("5  Apri la cronologia affidabilità")
+  fmt.Println("6  Apri le app di avvio")
+  fmt.Println("0  Esci")
+  fmt.Print("Scelta: ")
+  answer, err := input.ReadString('\n')
+  if err != nil {
+   return
+  }
+  action := strings.TrimSpace(answer)
+  switch action {
+  case "0":
+   return
+  case "2":
+   fmt.Print("Eliminare le risposte DNS memorizzate sul PC? [s/N] ")
+   confirmation, err := input.ReadString('\n')
+   if err != nil {
+    return
+   }
+   if !strings.EqualFold(strings.TrimSpace(confirmation), "s") {
+    continue
+   }
+  case "1", "3", "4", "5", "6":
+  default:
+   fmt.Println("Scegli un numero del menu.")
+   continue
+  }
+  result, err := runPowerShell(action)
+  if result != "" {
+   fmt.Println(result)
+  }
+  if err != nil {
+   fmt.Println("Azione non riuscita:", err)
+  }
+ }
 }
 
-func scan() (string, error) {
+func runPowerShell(action string) (string, error) {
  var directory [260]uint16
  getDirectory := syscall.NewLazyDLL("kernel32.dll").NewProc("GetSystemDirectoryW")
  size, _, err := getDirectory.Call(uintptr(unsafe.Pointer(&directory[0])), uintptr(len(directory)))
@@ -65,7 +103,7 @@ func scan() (string, error) {
   return "", fmt.Errorf("cartella di sistema non disponibile (%v)", err)
  }
  shell := filepath.Join(syscall.UTF16ToString(directory[:size]), "WindowsPowerShell", "v1.0", "powershell.exe")
- utf16Script := utf16.Encode([]rune(script))
+ utf16Script := utf16.Encode([]rune("$azioneDiagnosi = '" + action + "'\n" + script))
  encoded := make([]byte, 2*len(utf16Script))
  for i, unit := range utf16Script {
   binary.LittleEndian.PutUint16(encoded[2*i:], unit)
