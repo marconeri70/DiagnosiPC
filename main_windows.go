@@ -2,6 +2,8 @@ package main
 
 import (
  "bufio"
+ "bytes"
+ "compress/gzip"
  "context"
  _ "embed"
  "encoding/base64"
@@ -45,7 +47,11 @@ func openInterface(test bool) error {
  if err != nil { return err }
  exe, err := os.Executable()
  if err != nil { return err }
- source := "$ErrorActionPreference='Stop'; & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_GUI))))"
+ var payload bytes.Buffer
+ compressor := gzip.NewWriter(&payload)
+ if _, err := compressor.Write([]byte(interfaceScript)); err != nil { return err }
+ if err := compressor.Close(); err != nil { return err }
+ source := "$ErrorActionPreference='Stop'; $m=[IO.MemoryStream]::new([Convert]::FromBase64String($env:DIAGNOSIPC_GUI)); $z=[IO.Compression.GZipStream]::new($m,[IO.Compression.CompressionMode]::Decompress); $r=[IO.StreamReader]::new($z); try { & ([scriptblock]::Create($r.ReadToEnd())) } finally { $r.Dispose() }"
  command := exec.Command(shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", encodeCommand(source))
  // CREATE_NO_WINDOW prevents a console without hiding the WinForms window.
  const createNoWindow = 0x08000000
@@ -54,7 +60,7 @@ func openInterface(test bool) error {
  if test { mode = "1" }
  command.Env = append(os.Environ(),
   "DIAGNOSIPC_CARTELLA="+filepath.Dir(exe),
-  "DIAGNOSIPC_GUI="+base64.StdEncoding.EncodeToString([]byte(interfaceScript)),
+  "DIAGNOSIPC_GUI="+base64.StdEncoding.EncodeToString(payload.Bytes()),
   "DIAGNOSIPC_SCANSIONE="+base64.StdEncoding.EncodeToString([]byte(script)),
   "DIAGNOSIPC_TEST="+mode,
  )
@@ -67,7 +73,7 @@ func runConsole() {
  console := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleOutputCP")
  console.Call(65001)
  input := bufio.NewReader(os.Stdin)
- fmt.Println("DIAGNOSI PC USB 0.4")
+ fmt.Println("DIAGNOSI PC USB 0.5")
  fmt.Print("Premi Invio per analizzare questo PC. ")
  if _, err := input.ReadString('\n'); err != nil {
   return
