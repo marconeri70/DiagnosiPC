@@ -1,4 +1,4 @@
-[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch [System.IO.IOException] { }
 $ErrorActionPreference = 'Stop'
 
 if ($azioneDiagnosi) {
