@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 $codiceDiagnosi = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_SCANSIONE))
 
 $form = [Windows.Forms.Form]::new()
-$form.Text = 'DiagnosiPC USB 0.5'
+$form.Text = 'DiagnosiPC USB 0.6'
 $form.StartPosition = 'CenterScreen'
 $form.ClientSize = [Drawing.Size]::new(1040, 680)
 $form.MinimumSize = [Drawing.Size]::new(780, 500)
@@ -178,6 +178,51 @@ $processi | Sort-Object PercentProcessorTime -Descending | Select-Object -First 
 'Per esaminare più processi, apri Gestione attività.'
 '@
 
+
+$scriptComponenti = @'
+$ErrorActionPreference = 'Stop'
+'=== Componenti e driver ==='
+$pc = Get-CimInstance Win32_ComputerSystem -OperationTimeoutSec 10
+'{0} {1} — RAM installata: {2:N1} GiB' -f $pc.Manufacturer, $pc.Model, ($pc.TotalPhysicalMemory / 1GB)
+Get-CimInstance Win32_Processor -OperationTimeoutSec 10 | ForEach-Object { "Processore: $($_.Name)" }
+Get-CimInstance Win32_BaseBoard -OperationTimeoutSec 10 | ForEach-Object { "Scheda madre: $($_.Manufacturer) $($_.Product)" }
+Get-CimInstance Win32_BIOS -OperationTimeoutSec 10 | ForEach-Object { "BIOS/UEFI: $($_.SMBIOSBIOSVersion)" }
+Get-CimInstance Win32_DiskDrive -OperationTimeoutSec 10 | ForEach-Object { "Unità: $($_.Model)" }
+$driver = @{}
+Get-CimInstance Win32_PnPSignedDriver -OperationTimeoutSec 15 | ForEach-Object {
+    if ($_.DeviceID) { $driver[$_.DeviceID] = $_ }
+}
+$dispositivi = @(Get-PnpDevice -PresentOnly | Sort-Object Class, FriendlyName)
+"Dispositivi Plug and Play presenti: $($dispositivi.Count)"
+foreach ($dispositivo in $dispositivi) {
+    $nome = if ($dispositivo.FriendlyName) { $dispositivo.FriendlyName } else { $dispositivo.InstanceId }
+    $d = $driver[$dispositivo.InstanceId]
+    $versione = if ($d.DriverVersion) { "$($d.DriverProviderName) $($d.DriverVersion)" } else { 'versione driver non disponibile' }
+    "[$($dispositivo.Class)] $nome — $versione — stato $($dispositivo.Status)"
+}
+'Per cercare le offerte compatibili, premi Cerca aggiornamenti driver.'
+'@
+
+$scriptCercaDriver = @'
+$ErrorActionPreference = 'Stop'
+'=== Driver offerti da Windows Update ==='
+$sessione = New-Object -ComObject Microsoft.Update.Session
+$ricerca = $sessione.CreateUpdateSearcher()
+$ricerca.Online = $true
+$esito = $ricerca.Search("IsInstalled=0 and IsHidden=0 and Type='Driver'")
+if ($esito.ResultCode -notin 2, 3) { throw "Ricerca non riuscita (codice $($esito.ResultCode))." }
+if ($esito.ResultCode -eq 3) { 'Ricerca parziale: Windows Update ha segnalato errori.' }
+if (!$esito.Updates.Count) {
+    'Nessun driver proposto dal servizio Windows Update configurato su questo PC.'
+} else {
+    foreach ($offerta in $esito.Updates) {
+        "• $($offerta.Title)"
+    }
+    'Per scegliere e installare un driver, premi Apri aggiornamenti driver.'
+}
+'Il catalogo del produttore può includere versioni o firmware non presenti in Windows Update.'
+'@
+
 $timer = [Windows.Forms.Timer]::new()
 $timer.Interval = 200
 $lavoro = @{ Motore = $null; Esito = $null; Scansione = $false; Avvio = $null; Arresto = $null }
@@ -187,11 +232,17 @@ function EseguiControllo([string]$modalita, [string]$descrizione) {
     $azioni.Enabled = $false
     $lavoro.Scansione = $modalita -eq ''
     $lavoro.Avvio = [DateTime]::UtcNow
+    $lavoro.Limite = if ($modalita -eq 'driver') { 240 } else { 90 }
     $lavoro.Arresto = $null
     $lavoro.Motore = [PowerShell]::Create()
     try {
         $prefisso = ('$azioneDiagnosi = ''{0}''' -f $modalita) + [Environment]::NewLine
-        $scriptDaEseguire = if ($modalita -eq 'prestazioni') { $scriptPrestazioni } else { $prefisso + $codiceDiagnosi }
+        $scriptDaEseguire = switch ($modalita) {
+            'prestazioni' { $scriptPrestazioni }
+            'componenti' { $scriptComponenti }
+            'driver' { $scriptCercaDriver }
+            default { $prefisso + $codiceDiagnosi }
+        }
         [void]$lavoro.Motore.AddScript($scriptDaEseguire)
         $lavoro.Esito = $lavoro.Motore.BeginInvoke()
         $timer.Start()
@@ -204,7 +255,7 @@ function EseguiControllo([string]$modalita, [string]$descrizione) {
 
 $timer.Add_Tick({
     if (!$lavoro.Esito.IsCompleted) {
-        if (!$lavoro.Arresto -and ([DateTime]::UtcNow - $lavoro.Avvio).TotalSeconds -gt 90) {
+        if (!$lavoro.Arresto -and ([DateTime]::UtcNow - $lavoro.Avvio).TotalSeconds -gt $lavoro.Limite) {
             $stato.Text = 'Tempo di attesa superato. Arresto del controllo in corso…'
             $lavoro.Arresto = $lavoro.Motore.BeginStop($null, $null)
         }
@@ -227,7 +278,10 @@ $timer.Add_Tick({
         }
         $stato.Text = if ($lavoro.Motore.HadErrors -or $testo -like '*Azione non completata:*') { 'Controlla il messaggio nel rapporto.' } else { 'Operazione terminata.' }
     } catch {
-        $stato.Text = "Controllo interrotto. $($_.Exception.Message)"
+        $rapporto.AppendText(([Environment]::NewLine * 2) + "Controllo interrotto. $($_.Exception.Message)")
+        $schede.SelectedTab = $dettagli
+        $salva.Enabled = $true
+        $stato.Text = 'Controllo interrotto. Leggi il messaggio nel rapporto.'
     } finally {
         $lavoro.Motore.Dispose()
         $azioni.Enabled = $true
@@ -249,6 +303,15 @@ $salva = Pulsante 'Salva rapporto…' {
     finally { $dialogo.Dispose() }
 }
 $salva.Enabled = $false
+[void](Pulsante 'Controlla componenti e driver' { EseguiControllo 'componenti' 'Lettura dei componenti e dei driver…' })
+[void](Pulsante 'Cerca aggiornamenti driver' { EseguiControllo 'driver' 'Ricerca nel catalogo di Windows Update…' })
+[void](Pulsante 'Apri aggiornamenti driver' {
+    if ([Environment]::OSVersion.Version.Build -ge 22000) {
+        ApriImpostazioni 'ms-settings:windowsupdate-optionalupdates'
+    } else {
+        ApriImpostazioni 'ms-settings:windowsupdate'
+    }
+})
 [void](Pulsante 'Verifica di nuovo' { EseguiControllo '' 'Confronto con il controllo precedente…' })
 [void](Pulsante 'Misura prestazioni' { EseguiControllo 'prestazioni' 'Misurazione di CPU, memoria e dischi…' })
 [void](Pulsante 'Gestione attività' { Start-Process (Join-Path ([Environment]::SystemDirectory) 'Taskmgr.exe') })
@@ -448,13 +511,15 @@ $form.Add_FormClosing({
 })
 $form.AcceptButton = $analizza
 if ($env:DIAGNOSIPC_TEST -eq '1') {
-    if ($azioni.Controls.Count -ne 21) { throw 'Pulsanti mancanti.' }
+    if ($azioni.Controls.Count -ne 24) { throw 'Pulsanti mancanti.' }
     foreach ($tipo in 'QuickScan', 'FullScan', 'CustomScan') {
         $operazione = ('& {{ {0} }} -Tipo {1} -PercorsoCodificato ''''' -f $scriptScansioneDefender, $tipo)
         [void][scriptblock]::Create($templateIntervento.Replace('__OPERAZIONE__', $operazione))
     }
     [void][scriptblock]::Create($templateIntervento.Replace('__OPERAZIONE__', $scriptRiparazione))
     [void][scriptblock]::Create($scriptPrestazioni)
+    [void][scriptblock]::Create($scriptComponenti)
+    [void][scriptblock]::Create($scriptCercaDriver)
     $form.Show()
     [Windows.Forms.Application]::DoEvents()
     if (!$form.Visible -or !$form.IsHandleCreated -or $form.WindowState -eq 'Minimized') {
@@ -468,6 +533,15 @@ if ($env:DIAGNOSIPC_TEST -eq '1') {
     }
     if (!$salva.Enabled -or $rapporto.Text -notmatch 'Diagnosi locale') { throw "Scansione grafica non riuscita. $($stato.Text)" }
     if ($schede.SelectedTab -ne $riepilogo -or !$elenco.Items.Count) { throw 'Riepilogo non disponibile.' }
+    EseguiControllo 'componenti' 'Prova inventario'
+    $attesa.Restart()
+    while ($timer.Enabled -and $attesa.Elapsed.TotalSeconds -lt 90) {
+        [Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 30
+    }
+    if ($timer.Enabled -or $rapporto.Text -notmatch 'Dispositivi Plug and Play presenti: [1-9]') {
+        throw 'Inventario hardware non riuscito.'
+    }
     AvviaIntervento 'Verifica canale' "'ESITO_PROVA_DIAGNOSIPC'" ''
     $attesa.Restart()
     while ($timerIntervento.Enabled -and $attesa.Elapsed.TotalSeconds -lt 15) {
