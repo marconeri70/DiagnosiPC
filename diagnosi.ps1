@@ -32,7 +32,7 @@ if ($azioneDiagnosi) {
     return
 }
 
-function SuggerimentoEvento($evento) {
+function SuggerimentoEvento($evento, $messaggio) {
     switch ("$($evento.ProviderName)/$($evento.Id)") {
         'Service Control Manager/7023' {
             if ($evento.Properties.Count -gt 0 -and [string]$evento.Properties[0].Value -match '^(cphs|Intel.*Content Protection HECI Service)$') {
@@ -42,7 +42,17 @@ function SuggerimentoEvento($evento) {
             }
         }
         'Microsoft-Windows-WindowsUpdateClient/20' {
-            'Controlla il nome e il codice dell''aggiornamento nel messaggio, quindi verifica la cronologia in Windows Update (azione 4 nell''eseguibile).'
+            if ($messaggio -match '0x80073D02') {
+                'Risorse in uso: chiudi la app indicata nel messaggio e riprova dal pulsante Aggiornamenti Microsoft Store.'
+            } else {
+                'Controlla il nome e il codice nel messaggio e apri Windows Update per vedere la cronologia.'
+            }
+        }
+        'Microsoft-Windows-Security-SPP/8198' {
+            'Tentativo di attivazione fallito. Verifica lo stato attuale con il pulsante Attivazione Windows.'
+        }
+        'Microsoft-Windows-TPM-WMI/1801' {
+            'Certificati di avvio protetto da verificare. Controlla la modalità di avvio in Informazioni di sistema prima di valutare interventi sul firmware.'
         }
         'Microsoft-Windows-Kernel-Power/41' {
             'Windows ha rilevato un arresto inatteso. Per cercarne la causa, confronta gli eventi precedenti con la cronologia affidabilità (azione 5 nell''eseguibile).'
@@ -111,7 +121,7 @@ Sezione 'Eventi di Windows degli ultimi 7 giorni' {
                 } else {
                     Write-Output 'Descrizione non disponibile.'
                 }
-                SuggerimentoEvento $evento
+                SuggerimentoEvento $evento $messaggio
                 Write-Output ''
 
             }
