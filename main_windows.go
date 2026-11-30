@@ -47,7 +47,9 @@ func openInterface(test bool) error {
  if err != nil { return err }
  source := "$ErrorActionPreference='Stop'; & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DIAGNOSIPC_GUI))))"
  command := exec.Command(shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", encodeCommand(source))
- command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+ // CREATE_NO_WINDOW prevents a console without hiding the WinForms window.
+ const createNoWindow = 0x08000000
+ command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
  mode := "0"
  if test { mode = "1" }
  command.Env = append(os.Environ(),
@@ -65,7 +67,7 @@ func runConsole() {
  console := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleOutputCP")
  console.Call(65001)
  input := bufio.NewReader(os.Stdin)
- fmt.Println("DIAGNOSI PC USB 0.3")
+ fmt.Println("DIAGNOSI PC USB 0.3.1")
  fmt.Print("Premi Invio per analizzare questo PC. ")
  if _, err := input.ReadString('\n'); err != nil {
   return
